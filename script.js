@@ -1,6 +1,7 @@
 const KEY='milkbook';
-let db={entries:{},rates:{N:58,G:72},qtys:[0.5,1],paid:{},dark:false,lang:'hi'};
+let db={entries:{},rates:{N:58,G:72},qtys:[0.5,1,1.5,2],paid:{},dark:false,lang:'hi'};
 try{db={...db,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){alert('Data पढ़ने में दिक्कत। Backup से Restore करें।')}
+db.qtys=[...new Set([...(db.qtys||[]),0.5,1,1.5,2])].sort((a,b)=>a-b);
 const $=s=>document.querySelector(s);
 const T=(hi,en)=>db.lang==='hi'?hi:en;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Save failed')}};
@@ -23,6 +24,7 @@ function stats(m){
 
 function openDate(d){if(!d)return;date=d;form=null;tab='home';render()}
 function loadForm(){const e=db.entries[date];form=e?{...e}:{t:'N',q:db.qtys[0],r:db.rates.N}}
+function setQty(q){form.q=+q;render()}
 function setType(t){const e=db.entries[date];form.t=t;if(t!=='A'){form.q=form.q||db.qtys[0];form.r=e&&e.t===t?e.r:db.rates[t]}render()}
 function put(d,t,q,r){db.entries[d]=t==='A'?{t,q:0,r:0}:{t,q,r};save();form=null;render()}
 function saveEntry(){
@@ -43,7 +45,7 @@ function home(){
   <div class="card"><h2>${has?T('एंट्री बदलें','Edit entry'):T('नई एंट्री','New entry')}</h2>
   <input type="date" value="${date}" max="${today()}" onchange="openDate(this.value)">
   <div class="row">${['N','G','A'].map(k=>`<button class="${form.t===k?'on':''}" onclick="setType('${k}')">${NAME[k]}</button>`).join('')}</div>
-  ${form.t==='A'?'<p>₹0</p>':`<p>${T('मात्रा','Quantity')}</p><div class="row">${db.qtys.map(q=>`<button class="${form.q===q?'on':''}" onclick="form.q=${q};render()">${q<1?q*1000+' g':q+' kg'}</button>`).join('')}</div>
+  ${form.t==='A'?'<p>₹0</p>':`<p>${T('मात्रा','Quantity')}</p><div class="row">${db.qtys.map(q=>`<button class="${form.q===q?'on':''}" onclick="setQty(${q})">${q<1?q*1000+' g':q+' kg'}</button>`).join('')}</div>
   <p>${T('रेट प्रति किलो','Rate per kg')}</p><input type="number" value="${form.r}" onchange="form.r=+this.value;render()">
   <div class="big">${money(cost(form))}</div>`}
   <button class="full main" onclick="saveEntry()">${T('सेव करें','Save entry')}</button>
