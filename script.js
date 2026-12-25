@@ -11,6 +11,7 @@ const NAME={N:'Normal Saras',G:'Gold Saras',A:'Absent'};
 const cost=e=>e&&e.t!=='A'?e.q*e.r:0;
 const money=v=>'₹'+(+v.toFixed(2));
 let tab='home',date=today(),month=today().slice(0,7),form=null;
+let bulk={month:today().slice(0,7),sel:[],t:'N',q:null};
 
 function days(m){const[y,mo]=m.split('-').map(Number);return Array.from({length:new Date(y,mo,0).getDate()},(_,i)=>`${m}-${String(i+1).padStart(2,'0')}`)}
 function isMissing(d){const first=Object.keys(db.entries).sort()[0]||today();return !db.entries[d]&&d>=first&&d<=today()}
@@ -34,6 +35,42 @@ function delEntry(){if(confirm(T('यह एंट्री हटाएँ?','D
 function repeatLast(){const k=Object.keys(db.entries).filter(d=>d<date&&db.entries[d].t!=='A').sort().pop();
   if(!k)return alert(T('पिछली एंट्री नहीं है','No earlier entry'));const e=db.entries[k];put(date,e.t,e.q,db.rates[e.t])}
 
+/* ---------- BULK ENTRY ---------- */
+function bulkFree(d){return !db.entries[d]&&d<=today()}
+function bulkToggle(d){if(!bulkFree(d))return;const i=bulk.sel.indexOf(d);if(i>=0)bulk.sel.splice(i,1);else bulk.sel.push(d);render()}
+function bulkMonth(m){if(!m)return;bulk.month=m;bulk.sel=[];render()}
+function bulkAll(){bulk.sel=days(bulk.month).filter(bulkFree);render()}
+function bulkClear(){bulk.sel=[];render()}
+function bulkType(t){bulk.t=t;render()}
+function bulkQty(q){bulk.q=+q;render()}
+function bulkSave(){
+  if(!bulk.sel.length)return alert(T('पहले तारीखें चुनें','Select dates first'));
+  const q=bulk.q||db.qtys[0];
+  if(bulk.t!=='A'&&!(q>0))return alert(T('मात्रा चुनें','Choose quantity'));
+  const n=bulk.sel.length;
+  if(!confirm(T(n+' तारीखों की एंट्री सेव करें?','Save entries for '+n+' dates?')))return;
+  let done=0;
+  for(const d of bulk.sel){if(db.entries[d])continue;
+    db.entries[d]=bulk.t==='A'?{t:'A',q:0,r:0}:{t:bulk.t,q,r:db.rates[bulk.t]};done++}
+  save();bulk.sel=[];form=null;render();
+  alert(T(done+' एंट्री सेव हो गईं ✅',done+' entries saved ✅'))}
+function bulkCard(){
+  const list=days(bulk.month),gap=new Date(list[0]+'T00:00').getDay(),q=bulk.q||db.qtys[0];
+  const r=bulk.t==='A'?0:db.rates[bulk.t];
+  return `<div class="card"><h2>📝 ${T('बहुत सारी तारीखें एक साथ','Bulk entry')}</h2>
+  <input type="month" value="${bulk.month}" max="${today().slice(0,7)}" onchange="bulkMonth(this.value)">
+  <p>${T('जिन तारीखों पर एंट्री नहीं है, उन पर टैप करें','Tap dates that have no entry')}</p>
+  <div class="cal">${['Su','Mo','Tu','We','Th','Fr','Sa'].map(x=>`<b>${x}</b>`).join('')}${'<span></span>'.repeat(gap)}
+  ${list.map(d=>{const e=db.entries[d],on=bulk.sel.includes(d),free=bulkFree(d);
+    return `<button class="${on?'on':e?(e.t==='A'?'abs':'got'):''}" ${free?'':'disabled'} onclick="bulkToggle('${d}')">${+d.slice(8)}<small>${on?'✔':e?(e.t==='A'?'Absent':money(cost(e))):''}</small></button>`}).join('')}</div>
+  <div class="row"><button onclick="bulkAll()">${T('सभी खाली दिन चुनें','Select all empty')}</button><button onclick="bulkClear()">${T('चुनाव हटाएँ','Clear')}</button></div>
+  <p><b>${bulk.sel.length}</b> ${T('तारीखें चुनी हैं','dates selected')}</p>
+  <div class="row">${['N','G','A'].map(k=>`<button class="${bulk.t===k?'on':''}" onclick="bulkType('${k}')">${NAME[k]}</button>`).join('')}</div>
+  ${bulk.t==='A'?'':`<p>${T('मात्रा','Quantity')}</p><div class="row">${db.qtys.map(x=>`<button class="${q===x?'on':''}" onclick="bulkQty(${x})">${x<1?x*1000+' g':x+' kg'}</button>`).join('')}</div>
+  <div class="big">${money(q*r)} × ${bulk.sel.length} = ${money(q*r*bulk.sel.length)}</div>`}
+  <button class="full main" onclick="bulkSave()">${T('चुनी हुई तारीखें सेव करें','Save selected dates')}</button></div>`}
+/* ---------- END BULK ---------- */
+
 function home(){
   if(!form)loadForm();
   const s=stats(today().slice(0,7)),t=db.entries[today()],has=db.entries[date];
@@ -50,7 +87,8 @@ function home(){
   <div class="big">${money(cost(form))}</div>`}
   <button class="full main" onclick="saveEntry()">${T('सेव करें','Save entry')}</button>
   <button class="full" onclick="repeatLast()">⚡ ${T('पिछली जैसी एंट्री','Same as last')}</button>
-  ${has?`<button class="full danger" onclick="delEntry()">${T('हटाएँ','Delete')}</button>`:''}</div>`}
+  ${has?`<button class="full danger" onclick="delEntry()">${T('हटाएँ','Delete')}</button>`:''}</div>
+  ${bulkCard()}`}
 
 const picker=()=>`<input class="noprint" type="month" value="${month}" onchange="if(this.value){month=this.value;render()}">`;
 function calendar(){
